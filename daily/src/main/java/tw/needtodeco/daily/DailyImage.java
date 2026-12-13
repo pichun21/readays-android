@@ -129,7 +129,6 @@ public class DailyImage {
             if (w0 < 600) { w0 = 824; h0 = 1648; }
             final int W = w0, H = h0;
             final float density = dm.density > 0 ? dm.density : 2f;
-            WebView.enableSlowWholeDocumentDraw();
             final WebView wv = new WebView(app);
             wv.getSettings().setJavaScriptEnabled(true);
             wv.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
