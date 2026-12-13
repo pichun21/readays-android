@@ -1,0 +1,24 @@
+name: 打包每日一頁
+on:
+  push:
+    paths: ['daily-www/**', 'daily/**', '.github/workflows/build-daily.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - run: mkdir -p daily-assets www-assets && cp -r daily-www/* daily-assets/
+      - run: gradle :daily:assembleDebug
+      - name: 發布到 Release
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          cp daily/build/outputs/apk/debug/daily-debug.apk daily.apk
+          gh release delete daily-latest -y --cleanup-tag || true
+          gh release create daily-latest daily.apk --title "每日一頁 最新版" --notes "自動打包：${GITHUB_SHA::7}"

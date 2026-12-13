@@ -1,0 +1,15 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'tw.needtodeco.daily'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'tw.needtodeco.daily'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    sourceSets { main { assets.srcDirs = ['../daily-assets'] } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'androidx.webkit:webkit:1.11.0' }
