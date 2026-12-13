@@ -14,7 +14,7 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
-      - run: mkdir -p pomo-assets www-assets && cp -r pomo-www/* daily-assets/
+      - run: mkdir -p pomo-assets daily-assets www-assets && cp -r pomo-www/* pomo-assets/
       - run: gradle :pomo:assembleDebug
       - name: 發布到 Release
         env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
