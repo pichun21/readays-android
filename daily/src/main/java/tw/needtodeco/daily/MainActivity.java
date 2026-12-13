@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.Toast;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
@@ -29,6 +30,11 @@ public class MainActivity extends Activity {
                 return loader.shouldInterceptRequest(r.getUrl());
             }
         });
+        // 每次打開也順便更新休眠圖片
+        new Thread(() -> {
+            String where = DailyImage.update(getApplicationContext());
+            runOnUiThread(() -> Toast.makeText(this, where != null ? "休眠圖片已更新：" + where : "休眠圖片更新失敗", Toast.LENGTH_LONG).show());
+        }).start();
         web.loadUrl("https://appassets.androidplatform.net/index.html");
     }
 
