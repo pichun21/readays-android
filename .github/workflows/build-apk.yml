@@ -2,6 +2,8 @@ name: 打包 APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,3 +21,9 @@ jobs:
         with:
           name: readays-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: 發布到 Release（方便直接在閱讀器上下載）
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk readays.apk
+          gh release delete latest -y --cleanup-tag || true
+          gh release create latest readays.apk --title "讀日子 Android 最新版" --notes "自動打包：${GITHUB_SHA::7}"
