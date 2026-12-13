@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
@@ -31,6 +32,12 @@ public class MainActivity extends Activity {
                 return loader.shouldInterceptRequest(r.getUrl());
             }
         });
+        web.addJavascriptInterface(new Object() {
+            @JavascriptInterface public void schedule(double at) { TimerReceiver.schedule(getApplicationContext(), (long) at); }
+            @JavascriptInterface public void cancel() { TimerReceiver.cancel(getApplicationContext()); }
+        }, "Pomo");
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0)
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
         web.loadUrl("https://appassets.androidplatform.net/index.html");
     }
 

@@ -56,7 +56,9 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+
 let mode='focus',end=0,left=M.focus.min*60e3,run=false,tick=null,count=0;
 try{const s=JSON.parse(localStorage.getItem('pomo')||'{}');if(s.day===today())count=s.count||0}catch(e){}
 const save=()=>{try{localStorage.setItem('pomo',JSON.stringify({day:today(),count}))}catch(e){}};
-function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(t=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.setValueAtTime(.25,a.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+t+.3);o.connect(g).connect(a.destination);o.start(a.currentTime+t);o.stop(a.currentTime+t+.3)})}catch(e){}}
+const N=window.Pomo;
+let ac=null;const unlock=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}};
+function beep(){if(N)return;try{const a=ac||new (window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(t=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.setValueAtTime(.25,a.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+t+.3);o.connect(g).connect(a.destination);o.start(a.currentTime+t);o.stop(a.currentTime+t+.3)})}catch(e){}}
 function draw(){
   const total=M[mode].min*60e3,ms=run?Math.max(0,end-Date.now()):left;
   // 墨水屏：只顯示分鐘，最後一分鐘才顯示秒
@@ -81,10 +83,11 @@ function loop(){
   tick=setTimeout(loop,next+30);
 }
 function toggle(){
-  if(run){left=Math.max(0,end-Date.now());run=false;clearTimeout(tick);draw()}
-  else{end=Date.now()+left;run=true;loop()}
+  unlock();
+  if(run){left=Math.max(0,end-Date.now());run=false;clearTimeout(tick);N&&N.cancel();draw()}
+  else{end=Date.now()+left;run=true;N&&N.schedule(end);loop()}
 }
-function setMode(m){clearTimeout(tick);run=false;mode=m;left=M[m].min*60e3;draw()}
+function setMode(m){clearTimeout(tick);N&&N.cancel();run=false;mode=m;left=M[m].min*60e3;draw()}
 $('go').onclick=toggle;
 $('reset').onclick=()=>setMode(mode);
 $('modes').onclick=e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)};
