@@ -31,10 +31,7 @@ public class MainActivity extends Activity {
             }
         });
         // 每次打開也順便更新休眠圖片
-        new Thread(() -> {
-            String where = DailyImage.update(getApplicationContext());
-            runOnUiThread(() -> Toast.makeText(this, where != null ? "休眠圖片已更新：" + where : "休眠圖片更新失敗", Toast.LENGTH_LONG).show());
-        }).start();
+        DailyImage.updateFromPage(this, where -> Toast.makeText(this, where != null ? "休眠圖片已更新：" + where : "休眠圖片更新失敗", Toast.LENGTH_LONG).show());
         web.loadUrl("https://appassets.androidplatform.net/index.html");
     }
 

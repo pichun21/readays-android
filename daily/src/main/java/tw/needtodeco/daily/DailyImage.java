@@ -18,6 +18,14 @@ import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
 import org.json.JSONArray;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import androidx.webkit.WebViewAssetLoader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -110,7 +118,80 @@ public class DailyImage {
         return bmp;
     }
 
-    /** 產生今天的圖並存檔，回傳存放位置的說明 */
+    interface Done { void done(String where); }
+
+    /** 在主執行緒呼叫：把每日一頁的網頁拍成圖（含插畫、節日、節氣），失敗就退回純文字版 */
+    static void updateFromPage(final Context ctx, final Done cb) {
+        final Context app = ctx.getApplicationContext();
+        try {
+            android.util.DisplayMetrics dm = app.getResources().getDisplayMetrics();
+            int w0 = Math.min(dm.widthPixels, dm.heightPixels), h0 = Math.max(dm.widthPixels, dm.heightPixels);
+            if (w0 < 600) { w0 = 824; h0 = 1648; }
+            final int W = w0, H = h0;
+            final float density = dm.density > 0 ? dm.density : 2f;
+            WebView.enableSlowWholeDocumentDraw();
+            final WebView wv = new WebView(app);
+            wv.getSettings().setJavaScriptEnabled(true);
+            wv.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+            final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/", new WebViewAssetLoader.AssetsPathHandler(app)).build();
+            final Handler h = new Handler(Looper.getMainLooper());
+            final boolean[] fired = {false};
+            final Runnable shoot = () -> {
+                if (fired[0]) return; fired[0] = true;
+                try {
+                    wv.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(H, View.MeasureSpec.EXACTLY));
+                    wv.layout(0, 0, W, H);
+                    final Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+                    Canvas c = new Canvas(bmp); c.drawColor(Color.WHITE); wv.draw(c);
+                    wv.destroy();
+                    new Thread(() -> { String r = save(app, bmp); schedule(app); h.post(() -> cb.done(r)); }).start();
+                } catch (Throwable t) { fallback(app, h, cb); }
+            };
+            wv.setWebViewClient(new WebViewClient() {
+                @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return loader.shouldInterceptRequest(r.getUrl()); }
+                @Override public void onPageFinished(WebView v, String url) { h.postDelayed(shoot, 2500); }
+            });
+            wv.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(H, View.MeasureSpec.EXACTLY));
+            wv.layout(0, 0, W, H);
+            wv.loadUrl("https://appassets.androidplatform.net/index.html#shot");
+            h.postDelayed(shoot, 9000);   // 保險：最多等 9 秒
+        } catch (Throwable t) { fallback(app, new Handler(Looper.getMainLooper()), cb); }
+    }
+
+    static void fallback(Context app, Handler h, Done cb) {
+        new Thread(() -> { String r = update(app); h.post(() -> cb.done(r)); }).start();
+    }
+
+    static String save(Context ctx, Bitmap bmp) {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentResolver cr = ctx.getContentResolver();
+                Uri col = MediaStore.Images.Media.EXTERNAL_CONTENT_URI, uri = null;
+                Cursor cur = cr.query(col, new String[]{MediaStore.Images.Media._ID},
+                    MediaStore.Images.Media.DISPLAY_NAME + "=? AND " + MediaStore.Images.Media.RELATIVE_PATH + "=?",
+                    new String[]{NAME, FOLDER + "/"}, null);
+                if (cur != null) { if (cur.moveToFirst()) uri = Uri.withAppendedPath(col, String.valueOf(cur.getLong(0))); cur.close(); }
+                if (uri == null) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.Images.Media.DISPLAY_NAME, NAME);
+                    v.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                    v.put(MediaStore.Images.Media.RELATIVE_PATH, FOLDER);
+                    uri = cr.insert(col, v);
+                }
+                OutputStream os = cr.openOutputStream(uri, "wt");
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, os); os.close();
+            } else {
+                File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "每日一頁");
+                dir.mkdirs();
+                FileOutputStream os = new FileOutputStream(new File(dir, NAME));
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, os); os.close();
+            }
+            return FOLDER + "/" + NAME;
+        } catch (Exception e) { return null; }
+    }
+
+    /** 純文字備用版：產生今天的圖並存檔，回傳存放位置的說明 */
     static String update(Context ctx) {
         try {
             android.util.DisplayMetrics dm = ctx.getResources().getDisplayMetrics();

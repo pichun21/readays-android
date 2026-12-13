@@ -9,6 +9,6 @@ public class DailyReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context ctx, Intent i) {
         final PendingResult r = goAsync();
         final Context app = ctx.getApplicationContext();
-        new Thread(() -> { DailyImage.update(app); r.finish(); }).start();
+        DailyImage.updateFromPage(app, where -> r.finish());
     }
 }
