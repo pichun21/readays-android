@@ -1,0 +1,24 @@
+name: 打包番茄時鐘
+on:
+  push:
+    paths: ['pomo-www/**', 'pomo/**', '.github/workflows/build-pomo.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - run: mkdir -p pomo-assets www-assets && cp -r pomo-www/* daily-assets/
+      - run: gradle :pomo:assembleDebug
+      - name: 發布到 Release
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          cp pomo/build/outputs/apk/debug/pomo-debug.apk pomo.apk
+          gh release delete pomo-latest -y --cleanup-tag || true
+          gh release create pomo-latest pomo.apk --title "番茄時鐘 最新版" --notes "自動打包：${GITHUB_SHA::7}"
